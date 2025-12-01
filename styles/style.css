@@ -1,0 +1,10 @@
+body { font-family: Arial, sans-serif; margin: 20px; }
+header h1 { margin: 0 0 10px 0; }
+nav { margin-bottom: 12px; }
+.items { list-style:none; padding:0; }
+.items li { border:1px solid #ddd; padding:8px; margin-bottom:8px; border-radius:6px;}
+.thumb { max-width:150px; display:block; margin-top:8px; }
+.items-table { border-collapse: collapse; width:100%; }
+.items-table th, .items-table td { border:1px solid #ccc; padding:6px; text-align:left; }
+.error { color: red; }
+.success { color: green; }
