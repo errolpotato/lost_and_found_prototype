@@ -1,0 +1,13 @@
+Entities (E), Processes (P), Data Stores (D), Data Flows (->)
+
+E: Students
+E: Campus Security Personnel
+P: Lost and Found Item Tracking System (Process)
+D: items (data store)
+D: users (data store)
+
+Students -> P : Submit lost report / Claim request
+Campus Security -> P : Log found item / Update item status
+P -> Students : Display found items, claim status
+P -> Campus Security : Reports, audit logs
+P <-> D : Read/Write item and user records

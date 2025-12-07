@@ -1,0 +1,15 @@
+// Context diagram for Lost and Found Item Tracking System
+digraph G {
+  rankdir=LR;
+  node [shape=box, style=rounded];
+  Students [label="Students
+(Report lost / Claim)"];
+  Security [label="Campus Security
+(Record / Manage)"];
+  System [label="Lost and Found Item
+Tracking System", shape=oval, style=filled, fillcolor=lightgrey];
+  Students -> System [label="Lost item report / Claim request"];
+  Security -> System [label="Log found items / Update records"];
+  System -> Students [label="Found item listings / Status updates"];
+  System -> Security [label="Reports / Audit logs"];
+}
