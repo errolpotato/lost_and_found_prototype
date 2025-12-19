@@ -19,6 +19,8 @@ if (!in_array($initial_status, $statuses)) {
 }
 
 $title = $desc = $category = $location = $date = ''; // Clear variables for fresh form load
+// Initialize new 'Found by' variable
+$found_by_name = '';
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -30,6 +32,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $location = trim($_POST['location'] ?? '');
     $date = trim($_POST['date'] ?? '');
     $photo = 'N/A';
+
+    // Collect the new 'Found by' field
+    $found_by_name = trim($_POST['found_by'] ?? '');
 
     // Handle file upload (Your existing logic)
     if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
@@ -51,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     
-    // Validate required fields again
+    // Validate required fields again (Applies to both Lost and Found)
     if (empty($title) || empty($desc) || empty($category) || empty($location) || empty($date)) {
         $err = 'All required fields must be filled out.';
     }
@@ -59,22 +64,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Insert into database
     if (!$err) {
         $loc_lost = $date_lost = $loc_found = $date_found = NULL;
+        // Initialize DB field for found_by_name
+        $db_found_by_name = NULL;
+        
+        // Populate fields based on status
         if ($status === 'Lost') {
             $loc_lost = $location;
             $date_lost = $date;
-        } else {
+        } else { // Status is 'Found'
             $loc_found = $location;
             $date_found = $date;
+            // Assign found_by_name (optional)
+            $db_found_by_name = $found_by_name ?: NULL;
         }
         
-        $sql = "INSERT INTO items (status, title, category, description, photo, location_lost, date_lost, location_found, date_found) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        // MODIFIED: SQL statement to include only the necessary columns (removed reporter_name, phone_number, facebook_link, added found_by_name)
+        $sql = "INSERT INTO items (status, title, category, description, photo, location_lost, date_lost, location_found, date_found, found_by_name) 
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        // MODIFIED: execute array to include only the necessary parameters
         $stmt = $pdo->prepare($sql);
-        $stmt->execute([$status, $title, $category, $desc, $photo, $loc_lost, $date_lost, $loc_found, $date_found]);
+        $stmt->execute([
+            $status, 
+            $title, 
+            $category, 
+            $desc, 
+            $photo, 
+            $loc_lost, 
+            $date_lost, 
+            $loc_found, 
+            $date_found, 
+            $db_found_by_name // The only contact-like field remaining
+        ]);
         
         $success = true;
         // Clear form variables after successful submission
         $title = $desc = $category = $location = $date = '';
+        // Clear 'Found by' variable
+        $found_by_name = '';
     }
 }
 
@@ -117,6 +143,12 @@ $theme_class = $_COOKIE['theme_mode'] ?? 'light-mode';
     <form method="post" enctype="multipart/form-data" class="report-form">
         
         <input type="hidden" name="status_hidden" value="<?= htmlspecialchars($initial_status) ?>">
+
+        <?php if ($initial_status === 'Found'): ?>
+            <h3>Item Information (Found)</h3>
+            <label>Name of Finder (Optional)</label>
+            <input name="found_by" value="<?= htmlspecialchars($found_by_name ?? '') ?>">
+        <?php endif; ?>
 
         <label>Item Name (e.g., Black iPhone 13, Red Wallet)</label>
         <input name="title" value="<?= htmlspecialchars($title ?? '') ?>" required>

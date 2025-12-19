@@ -6,6 +6,9 @@ $success = '';
 $err = '';
 $claim_upload_dir = __DIR__ . '/../uploads/claims/';
 
+// --- Configuration ---
+$max_file_size = 5 * 1024 * 1024; // 5 MB
+
 // 1. Determine the item ID from the URL or POST request
 $item_id = (int)($_GET['item_id'] ?? ($_POST['item_id'] ?? 0));
 $item_to_claim = null;
@@ -18,6 +21,28 @@ $claimer_proof = $_POST['claimer_proof'] ?? '';
 $phone_number = $_POST['phone_number'] ?? ''; // This is now REQUIRED
 $facebook_link = $_POST['facebook_link'] ?? '';
 $uploaded_proof_path = 'N/A'; 
+
+/**
+ * Helper function to update the admin_action_log.
+ * Used for logging actions by the public user (Claim Submission).
+ */
+function update_action_log(PDO $pdo, $itemId, $actionType, $username) {
+	// We get a fresh timestamp here to ensure accuracy
+	$log_timestamp = date('Y-m-d H:i:s'); 
+	// Log message structure is consistent, user is provided by the $username parameter
+	$log_message = "[$log_timestamp] $actionType by User: $username\n"; 
+	
+	// Fetch current log and prepend new message
+	$stmt_fetch = $pdo->prepare('SELECT admin_action_log FROM items WHERE id = ?');
+	$stmt_fetch->execute([$itemId]);
+	$current_log = $stmt_fetch->fetchColumn() ?? '';
+	
+	$new_log = $log_message . $current_log;
+	
+	$stmt_update = $pdo->prepare('UPDATE items SET admin_action_log = ? WHERE id = ?');
+	$stmt_update->execute([$new_log, $itemId]);
+}
+
 
 if ($item_id) {
     // 2. Fetch the specific item details, ensuring it is still "Found".
@@ -52,11 +77,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item_to_claim) {
     // --- File Upload Logic (Optional) ---
     if (empty($err) && isset($_FILES['proof_photo']) && $_FILES['proof_photo']['error'] !== UPLOAD_ERR_NO_FILE) {
         if ($_FILES['proof_photo']['error'] === UPLOAD_ERR_OK) {
+            $file_size = $_FILES['proof_photo']['size'];
             $file_tmp = $_FILES['proof_photo']['tmp_name'];
             $file_ext = strtolower(pathinfo($_FILES['proof_photo']['name'], PATHINFO_EXTENSION));
             $allowed = ['jpg','jpeg','png','gif','pdf']; // Allowed file types
             
-            if (in_array($file_ext, $allowed)) {
+            if (!in_array($file_ext, $allowed)) {
+                $err = 'Invalid file type for proof of ownership. Only images and PDFs are allowed.';
+            } elseif ($file_size > $max_file_size) {
+                $err = 'File size must not exceed 5MB.';
+            } else {
                 // Create directory if it doesn't exist
                 if (!is_dir($claim_upload_dir)) mkdir($claim_upload_dir, 0777, true);
                 $unique_name = uniqid('claim_') . '.' . $file_ext;
@@ -67,8 +97,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item_to_claim) {
                 } else {
                     $err = 'Error moving uploaded file. Check directory permissions.';
                 }
-            } else {
-                $err = 'Invalid file type for proof of ownership. Only images and PDFs are allowed.';
             }
         } else {
             // Handle other file upload errors
@@ -93,6 +121,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item_to_claim) {
         // UPDATE ITEM: Only `claimer_details` is set. The `status` remains "Found".
         $stmt = $pdo->prepare('UPDATE items SET claimer_details = ? WHERE id = ?');
         $stmt->execute([$claim_details, $item_to_claim['id']]);
+
+        // LOGGING STEP: Log the claim submission by the public user
+        update_action_log($pdo, $item_to_claim['id'], 'Claim Submitted', $claimer_name);
         
         // SET SUCCESS MESSAGE AND HIDE FORM
         $success = "Your claim for **" . htmlspecialchars($item_to_claim['title']) . "** has been submitted successfully and is pending review by the administrator. Please check back later.";
@@ -194,7 +225,7 @@ $theme_class = $_COOKIE['theme_mode'] ?? 'light-mode';
             
             <label>Upload Proof Photo/Document (Optional)
                 <input type="file" name="proof_photo" accept=".jpg,.jpeg,.png,.gif,.pdf">
-                <small style="display: block; margin-top: 5px; color: #888;">(Max file size limit depends on server setup. Accepts JPG, PNG, GIF, PDF.)</small>
+                <small style="display: block; margin-top: 5px; color: #888;">(Max file size limit is 5MB. Accepts JPG, PNG, GIF, PDF.)</small>
             </label>
             
             <button type="submit" class="btn-primary">Submit Claim</button>
