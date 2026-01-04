@@ -36,30 +36,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Collect the new 'Found by' field
     $found_by_name = trim($_POST['found_by'] ?? '');
 
-    // Handle file upload (Your existing logic)
-    if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
-        $f = $_FILES['photo'];
-        $file_ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
-        $allowed_ext = ['jpg', 'jpeg', 'png', 'gif'];
-        
-        if (in_array($file_ext, $allowed_ext)) {
-            $unique_name = 'uploads/' . time() . '_' . basename($f['name']);
-            $target_file = $upload_dir . basename($unique_name);
-
-            if (move_uploaded_file($f['tmp_name'], $target_file)) {
-                $photo = $unique_name;
-            } else {
-                $err = 'Failed to move uploaded file.';
-            }
-        } else {
-            $err = 'Only JPG, JPEG, PNG, and GIF files are allowed.';
-        }
-    }
+    // Handle file upload (Patched)
+if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
+    $f = $_FILES['photo'];
+    $file_ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
+    $allowed_ext = ['jpg', 'jpeg', 'png', 'gif'];
     
-    // Validate required fields again (Applies to both Lost and Found)
-    if (empty($title) || empty($desc) || empty($category) || empty($location) || empty($date)) {
-        $err = 'All required fields must be filled out.';
+    if (in_array($file_ext, $allowed_ext)) {
+        // --- PATCH START: Ensure uploads directory exists ---
+        if (!is_dir($upload_dir)) {
+            mkdir($upload_dir, 0777, true); // recursive = true
+        }
+        // --- PATCH END ---
+
+        // Generate unique filename (store relative path in DB)
+        $unique_name = time() . '_' . basename($f['name']);
+        $target_file = $upload_dir . $unique_name;
+
+        if (move_uploaded_file($f['tmp_name'], $target_file)) {
+            $photo = 'uploads/' . $unique_name; // relative path for DB
+        } else {
+            $err = 'Failed to move uploaded file.';
+        }
+    } else {
+        $err = 'Only JPG, JPEG, PNG, and GIF files are allowed.';
     }
+}
+
 
     // Insert into database
     if (!$err) {

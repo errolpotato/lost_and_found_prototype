@@ -652,6 +652,7 @@ $theme_class = $_COOKIE['theme_mode'] ?? 'light-mode';
     <div class="header-main-row">
         <h1 class="logo">Lost & Found Central</h1>
         <div class="header-utility">
+            <a href="admin_history.php" class="btn-secondary">History</a>
             <a href="logout.php" class="btn-secondary">Logout</a>
             <button id="theme-toggle" class="btn-toggle icon-button" aria-label="Toggle Dark Mode">
                 <i class="fas fa-sun theme-icon"></i>
